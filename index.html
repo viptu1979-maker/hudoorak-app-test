@@ -344,6 +344,82 @@ Enter the correct hours, or leave empty to use the automatic value:`),re);if(ge=
 
 </script>
 
+<!-- ===== حارس الاشتراك: يقرأ حالة اشتراك «حضورك» من لوحة اشتراكات سهم الأمان الموحدة =====
+     المصدر: مشروع sahm-saas-test ← hrSubs/{كود الشركة}. لا يعدّل أي بيانات في حضورك.
+     إن تعذّر الاتصال يسمح بالعمل (لا يقفل البرنامج بسبب الشبكة). -->
+<style>
+#sub-guard{position:fixed;inset:0;z-index:2147483000;background:rgba(20,18,16,.82);display:flex;align-items:center;justify-content:center;padding:16px;font-family:inherit;direction:rtl}
+#sub-guard .sg-box{background:#fff;color:#141210;border-radius:16px;max-width:440px;width:100%;padding:26px 22px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+#sub-guard h2{margin:0 0 8px;font-size:22px}#sub-guard p{margin:6px 0;line-height:1.7;color:#4a4540}
+#sub-guard .sg-acts{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+#sub-guard a,#sub-guard button{font:inherit;font-weight:700;border-radius:10px;padding:12px;border:1px solid #d9d4cc;background:#fff;color:#141210;cursor:pointer;text-decoration:none;font-size:15px}
+#sub-guard .sg-wa{background:#1f9d55;border-color:#1f9d55;color:#fff}
+#sub-strip{position:fixed;top:0;inset-inline:0;z-index:2147482000;background:#b45309;color:#fff;padding:8px 44px 8px 12px;text-align:center;font-size:14px;line-height:1.6;direction:rtl}
+#sub-strip a{color:#fff;font-weight:700}#sub-strip button{position:absolute;top:4px;left:8px;background:none;border:0;color:#fff;font-size:20px;cursor:pointer}
+</style>
+<script>
+(function () {
+  var SUBS_CFG = {
+    apiKey: "AIzaSyA7F0jUaDVOCj_5aXURvECnE_dhKUXG-MU",
+    authDomain: "sahm-saas-test.firebaseapp.com",
+    projectId: "sahm-saas-test",
+    appId: "1:244475356365:web:557cfcc48411aa19783584"
+  };
+  var TRIAL_DAYS = 14;
+  var sdb = null, timer = null, last = null;
+  function db2() { if (!sdb) { var a = firebase.apps.find(function (x) { return x.name === "subs"; }) || firebase.initializeApp(SUBS_CFG, "subs"); sdb = a.firestore(); } return sdb; }
+  function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function dstr(ms) { try { return new Date(+ms).toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }); } catch (e) { return ""; } }
+  function wa(num, text) { var p = String(num || "").replace(/[٠-٩]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩".indexOf(d); }).replace(/\D/g, ""); if (!p) return ""; if (p.indexOf("00") === 0) p = p.slice(2); else if (p.indexOf("05") === 0) p = "966" + p.slice(1); else if (p.length === 9 && p[0] === "5") p = "966" + p; return "https://wa.me/" + p + "?text=" + encodeURIComponent(text); }
+  function clear() { var a = document.getElementById("sub-guard"); if (a) a.remove(); var b = document.getElementById("sub-strip"); if (b) b.remove(); }
+  function block(title, msg, x) {
+    clear(); var w = wa(x.wa, "مرحبًا، أرغب في تجديد اشتراك " + (x.name || x.code || "") + " في برنامج حضورك");
+    var d = document.createElement("div"); d.id = "sub-guard";
+    d.innerHTML = '<div class="sg-box"><div style="font-size:44px">⏳</div><h2>' + esc(title) + "</h2><p>" + msg + '</p><div class="sg-acts">' + (w ? '<a class="sg-wa" href="' + esc(w) + '" target="_blank" rel="noopener">تجديد الاشتراك عبر واتساب</a>' : "") + '<button type="button" data-sg="re">تحقّق مرة أخرى</button><button type="button" data-sg="out">تسجيل الخروج</button></div></div>';
+    d.addEventListener("click", function (e) { var b = e.target.closest("[data-sg]"); if (!b) return; if (b.dataset.sg === "out") { try { window.__hrAuth.signOut(); } catch (_) {} clear(); } else check(); });
+    document.body.appendChild(d);
+  }
+  function strip(x, days) {
+    if (document.getElementById("sub-strip")) return; var k = "subStrip-" + (x.code || "") + "-" + new Date().toISOString().slice(0, 10);
+    try { if (sessionStorage.getItem(k)) return; } catch (_) {}
+    var w = wa(x.wa, "مرحبًا، أرغب في تجديد اشتراك " + (x.name || x.code || "") + " في برنامج حضورك");
+    var d = document.createElement("div"); d.id = "sub-strip";
+    d.innerHTML = (x.trial ? "النسخة التجريبية" : "اشتراك حضورك") + " ينتهي " + (days ? "خلال <b>" + days + " يوم</b>" : "<b>اليوم</b>") + " — بتاريخ " + esc(dstr(x.expMs)) + (w ? ' · <a href="' + esc(w) + '" target="_blank" rel="noopener">جدّد عبر واتساب</a>' : "") + '<button type="button" aria-label="إغلاق">×</button>';
+    d.querySelector("button").onclick = function () { try { sessionStorage.setItem(k, "1"); } catch (_) {} d.remove(); };
+    document.body.appendChild(d);
+  }
+  function show(x) {
+    last = x; var ms = +x.expMs || 0, now = Date.now(), days = Math.floor((ms - now) / 864e5);
+    if (x.active === false) return block("اشتراك حضورك موقوف", "تم إيقاف اشتراك <b>" + esc(x.name || x.code) + "</b> مؤقتًا. تواصلوا معنا لإعادة التفعيل.", x);
+    if (ms && ms < now) return block(x.trial ? "انتهت الفترة التجريبية" : "انتهى اشتراك حضورك", "انتهى اشتراك <b>" + esc(x.name || x.code) + "</b> بتاريخ " + esc(dstr(ms)) + ". بياناتكم محفوظة بالكامل وتعود فور التجديد.", x);
+    clear(); if (ms && days <= 14) strip(x, days);
+  }
+  function check() {
+    var code = window.__hrTenant; if (!code || !window.firebase) return;
+    var ref = db2().collection("hrSubs").doc(code);
+    ref.get().then(function (s) {
+      if (s.exists) return show(s.data());
+      // شركة جديدة سجّلت بنفسها: تُسجَّل كتجربة في لوحة الاشتراكات
+      var base = { code: code, name: "", active: true, expMs: Date.now() + TRIAL_DAYS * 864e5, plan: "تجربة", trial: true, createdAt: new Date().toISOString() };
+      var go = function () { ref.set(base).then(function () { show(base); }).catch(function () {}); };
+      try {
+        window.__hrDb.collection("tenants").doc(code).get().then(function (t) {
+          var d = t.exists ? t.data() : {}; base.name = String(d.name || "").slice(0, 120);
+          var te = d.trialEndsAt && d.trialEndsAt.toMillis ? d.trialEndsAt.toMillis() : 0;
+          if (te && te < base.expMs) base.expMs = Math.round(te);
+          go();
+        }).catch(go);
+      } catch (e) { go(); }
+    }).catch(function () { /* تعذّر الاتصال بلوحة الاشتراكات — لا نقفل البرنامج */ });
+  }
+  function start() {
+    if (!window.__hrAuth) return setTimeout(start, 300);
+    window.__hrAuth.onAuthStateChanged(function (u) { clearInterval(timer); if (!u) { clear(); return; } check(); timer = setInterval(check, 30 * 60 * 1000); });
+  }
+  start();
+})();
+</script>
+
 <!-- تسجيل Service Worker عشان يشتغل التطبيق كـ PWA قابل للتثبيت على الجوال -->
 <script>
   if ("serviceWorker" in navigator) {
