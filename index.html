@@ -421,16 +421,34 @@ Enter the correct hours, or leave empty to use the automatic value:`),re);if(ge=
 </script>
 
 <script>
-/* ترحيل رواتب حضورك إلى البرنامج المحاسبي (acc.hudoorakhr.com) */
+/* ترحيل رواتب حضورك تلقائيًا إلى البرنامج المحاسبي (acc.hudoorakhr.com) — ربط تلقائي بدون رموز */
 (function () {
   var SUBS_CFG = { apiKey: "AIzaSyA7F0jUaDVOCj_5aXURvECnE_dhKUXG-MU", authDomain: "sahm-saas-test.firebaseapp.com", projectId: "sahm-saas-test", appId: "1:244475356365:web:557cfcc48411aa19783584" };
-  var sdb = null, busy = false, lastV = {};
+  var sdb = null, busy = false, lastV = {}, KEY = "", TID = "", linkP = null, linkErr = "";
   function db2() { if (!sdb) { var a = firebase.apps.find(function (x) { return x.name === "subs"; }) || firebase.initializeApp(SUBS_CFG, "subs"); sdb = a.firestore(); } return sdb; }
   function code() { return window.__hrTenant || ""; }
-  function kKey() { return "hrAccKey-" + code(); }
-  function getKey() { try { return localStorage.getItem(kKey()) || ""; } catch (e) { return ""; } }
+  function dataDoc() { return window.__hrDb.collection("tenants").doc(code()).collection("hrSystem").doc("data"); }
   function r2(x) { return Math.round((+x || 0) * 100) / 100; }
   function nowMonth() { return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }).slice(0, 7); }
+  function rnd() { var a = new Uint8Array(24); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (b) { return "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]; }).join(""); }
+  /* الربط: رمز سري يُحفظ داخل بيانات الشركة في حضورك ويُسجَّل مرة واحدة في المحاسبة */
+  function link(force) {
+    if (linkP && !force) return linkP;
+    var c = code(); if (!c) return Promise.reject("nocode");
+    linkP = db2().collection("hrSubs").doc(c).get().then(function (s) {
+      TID = s.exists ? String(s.data().tid || "") : "";
+      if (!TID) { linkErr = "notacc"; throw "notacc"; }
+      return dataDoc().get();
+    }).then(function (d) {
+      KEY = (d.exists && d.data().accLink) || "";
+      if (KEY) return KEY;
+      var k = "h." + rnd();
+      return dataDoc().set({ accLink: k }, { merge: true }).then(function () { KEY = k; return k; });
+    }).then(function (k) {
+      return db2().collection("hrLink").doc(c).set({ key: k, at: new Date().toISOString() }).then(function () { return k; }, function () { return k; });
+    }).then(function (k) { linkErr = ""; return k; }, function (e) { linkP = null; throw e; });
+    return linkP;
+  }
   function totals(rows) {
     var t = { salary: 0, attDed: 0, extraDed: 0, incentives: 0, overtime: 0, advances: 0, gosiEE: 0, empShare: 0, employerShare: 0, net: 0 };
     (rows || []).forEach(function (p) {
@@ -444,14 +462,23 @@ Enter the correct hours, or leave empty to use the automatic value:`),re);if(ge=
   function hash(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
   function onPayroll() { var b = document.querySelectorAll("button"); for (var i = 0; i < b.length; i++) { var t = b[i].textContent || ""; if (t.indexOf("طباعة كشف الرواتب") > -1 || t.indexOf("Print Payroll Sheet") > -1) return true; } return false; }
   function msg(t, ok) { var s = document.getElementById("hp-st"); if (s) { s.textContent = t; s.style.color = ok ? "#9fe0a8" : "#ffd39a"; } }
-  function push(P, manual) {
-    var key = getKey(); if (!key) return Promise.reject("nokey");
-    var tid = key.split(".")[0], t = totals(P.rows), body = { tid: tid, code: code(), month: P.k, key: key, tot: t, n: P.rows.length, at: new Date().toISOString() };
-    body.v = hash(JSON.stringify(t) + "|" + body.n);
-    var mk = "hrPosted-" + code() + "-" + P.k;
-    if (!manual) { try { if (localStorage.getItem(mk) === body.v) return Promise.resolve("same"); } catch (e) {} }
-    busy = true;
-    return db2().collection("hrPost").doc(tid + "_" + P.k).set(body, { merge: true }).then(function () { busy = false; try { localStorage.setItem(mk, body.v); } catch (e) {} return "ok"; }, function (e) { busy = false; throw e; });
+  function push(P, manual, retried) {
+    return link().then(function (key) {
+      var c = code(), t = totals(P.rows), body = { tid: TID, code: c, month: P.k, key: key, tot: t, n: P.rows.length, at: new Date().toISOString() };
+      body.v = hash(JSON.stringify(t) + "|" + body.n);
+      var mk = "hrPosted-" + c + "-" + P.k;
+      if (!manual) { try { if (localStorage.getItem(mk) === body.v) return "same"; } catch (e) {} }
+      busy = true;
+      return db2().collection("hrPost").doc(c + "_" + P.k).set(body, { merge: true }).then(function () { busy = false; try { localStorage.setItem(mk, body.v); } catch (e) {} return "ok"; }, function (e) {
+        busy = false;
+        if (!retried && e && e.code === "permission-denied") return link(true).then(function () { return push(P, manual, true); });
+        throw e;
+      });
+    });
+  }
+  function fail(e) {
+    var c = (e && e.code) || e;
+    msg(c === "notacc" ? "شركتك غير مشتركة في البرنامج المحاسبي بعد — تواصل معنا للتفعيل" : c === "permission-denied" ? "الربط يحتاج إعادة: من المحاسبة ← الإعدادات ← «إعادة الربط»" : "تعذّر الترحيل، تحقق من الاتصال");
   }
   function ui() {
     var P = window.__hrPay, box = document.getElementById("hp-box");
@@ -459,33 +486,30 @@ Enter the correct hours, or leave empty to use the automatic value:`),re);if(ge=
     if (!box) {
       box = document.createElement("div"); box.id = "hp-box";
       box.style.cssText = "position:fixed;bottom:16px;left:16px;z-index:9998;background:#3b2a1e;color:#fff;border-radius:12px;padding:10px 14px;font:600 13px system-ui,Tahoma;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:300px;direction:rtl";
-      box.innerHTML = '<button type="button" id="hp-btn" style="background:#c9822b;color:#fff;border:0;border-radius:8px;padding:7px 12px;font:700 13px inherit;cursor:pointer;width:100%">↪ ترحيل للمحاسبة</button><div id="hp-st" style="margin-top:6px;font-size:12px;font-weight:500"></div><a href="#" id="hp-key" style="color:#e8c9a0;font-size:11px">تغيير رمز الربط</a>';
+      box.innerHTML = '<div style="font-size:12px;opacity:.8;margin-bottom:6px">↔ مرتبط بالبرنامج المحاسبي</div><button type="button" id="hp-btn" style="background:#c9822b;color:#fff;border:0;border-radius:8px;padding:7px 12px;font:700 13px inherit;cursor:pointer;width:100%">↪ ترحيل الآن</button><div id="hp-st" style="margin-top:6px;font-size:12px;font-weight:500"></div>';
       document.body.appendChild(box);
-      box.querySelector("#hp-key").onclick = function (e) { e.preventDefault(); askKey(); };
       box.querySelector("#hp-btn").onclick = function () {
         var Q = window.__hrPay; if (!Q) return;
-        if (!getKey() && !askKey()) return;
         if (!Q.full) { alert("لترحيل الشهر كاملًا اختر «كل الفروع» وامسح خانة البحث."); return; }
-        if (Q.k >= nowMonth() && !confirm("شهر " + Q.k + " لم ينتهِ بعد. ترحيل الأرقام الحالية الآن؟ (يُحدَّث القيد لاحقًا تلقائيًا عند فتح الشهر بعد انتهائه)")) return;
-        msg("جارٍ الترحيل…"); push(Q, true).then(function () { msg("✓ رُحّلت رواتب " + Q.k + " — يظهر القيد في المحاسبة خلال لحظات", 1); }, fail);
+        if (Q.k >= nowMonth() && !confirm("شهر " + Q.k + " لم ينتهِ بعد. ترحيل الأرقام الحالية الآن؟ (يُحدَّث القيد تلقائيًا لاحقًا)")) return;
+        msg("جارٍ الترحيل…"); push(Q, true).then(function () { msg("✓ رُحّلت رواتب " + Q.k + " إلى المحاسبة", 1); }, fail);
       };
     }
-    var key = getKey();
-    if (!key) { msg("لم يُربط بعد بالبرنامج المحاسبي"); return; }
-    if (P.full && P.k < nowMonth() && !busy && lastV[P.k] !== JSON.stringify(totals(P.rows))) {
-      lastV[P.k] = JSON.stringify(totals(P.rows));
-      push(P, false).then(function (r) { msg(r === "same" ? "✓ رواتب " + P.k + " مُرحّلة للمحاسبة" : "✓ رُحّلت رواتب " + P.k + " تلقائيًا", 1); }, fail);
+    if (P.full && P.k < nowMonth()) {
+      var sig = JSON.stringify(totals(P.rows));
+      if (!busy && lastV[P.k] !== sig) { lastV[P.k] = sig; msg("جارٍ الترحيل التلقائي…"); push(P, false).then(function (r) { msg(r === "same" ? "✓ رواتب " + P.k + " مُرحّلة للمحاسبة" : "✓ رُحّلت رواتب " + P.k + " تلقائيًا", 1); }, fail); }
     } else if (P.k >= nowMonth()) msg("الشهر الحالي يُرحَّل تلقائيًا بعد انتهائه");
-    else if (!P.full) msg("اختر «كل الفروع» ليُرحَّل الشهر تلقائيًا");
+    else msg("اختر «كل الفروع» ليُرحَّل الشهر تلقائيًا");
   }
-  function fail(e) { var c = (e && e.code) || e; msg(c === "permission-denied" ? "رمز الربط غير صحيح أو تم تغييره — اضغط «تغيير رمز الربط»" : c === "nokey" ? "أدخل رمز الربط أولًا" : "تعذّر الترحيل، تحقق من الاتصال"); }
-  function askKey() {
-    var v = prompt("الصق رمز الربط من البرنامج المحاسبي:\nacc.hudoorakhr.com ← الإعدادات ← «ترحيل رواتب حضورك تلقائيًا»", getKey());
-    if (v === null) return false; v = String(v).trim();
-    if (!/^[A-Za-z0-9_-]+\.[a-z0-9]{18,}$/.test(v)) { alert("الرمز غير صحيح، انسخه كاملًا من البرنامج المحاسبي."); return false; }
-    try { localStorage.setItem(kKey(), v); } catch (e) {} lastV = {}; msg("تم حفظ الرمز", 1); return true;
-  }
-  setInterval(function () { try { if (window.__hrAuth && window.__hrAuth.currentUser) ui(); else { var b = document.getElementById("hp-box"); if (b) b.remove(); } } catch (e) {} }, 2000);
+  var linkedFor = "";
+  setInterval(function () {
+    try {
+      var u = window.__hrAuth && window.__hrAuth.currentUser;
+      if (!u) { var b = document.getElementById("hp-box"); if (b) b.remove(); linkedFor = ""; linkP = null; return; }
+      if (linkedFor !== u.uid + code()) { linkedFor = u.uid + code(); link().catch(function () {}); } /* ربط تلقائي عند الدخول */
+      ui();
+    } catch (e) {}
+  }, 2000);
 })();
 </script>
 
