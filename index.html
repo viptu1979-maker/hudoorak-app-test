@@ -501,12 +501,29 @@ Enter the correct hours, or leave empty to use the automatic value:`),re);if(ge=
     } else if (P.k >= nowMonth()) msg("الشهر الحالي يُرحَّل تلقائيًا بعد انتهائه");
     else msg("اختر «كل الفروع» ليُرحَّل الشهر تلقائيًا");
   }
+  /* نقل قائمة الموظفين للمحاسبة تلقائيًا عند أي إضافة أو تعديل (بدون رواتب أو أرقام هويات) */
+  var empUnsub = null, empLast = "";
+  function empWatch() {
+    if (empUnsub) return;
+    empUnsub = dataDoc().onSnapshot(function (d) {
+      if (!d.exists || !KEY || !TID) return;
+      var x = d.data() || {}, B = {};
+      (x.branches || []).forEach(function (b) { if (b && b.id) B[b.id] = b.name || ""; });
+      var list = (x.employees || []).filter(function (e) { return e && e.id && e.name; }).map(function (e) {
+        return { id: String(e.id), name: String(e.name).slice(0, 120), position: String(e.position || "").slice(0, 80), branch: String(B[e.branchId] || "").slice(0, 80), phone: String(e.phone || "").slice(0, 20), status: String(e.status || ""), joinDate: String(e.joinDate || ""), endDate: String(e.endDate || "") };
+      });
+      var v = hash(JSON.stringify(list)), c = code(), mk = "hrEmpV-" + c;
+      if (v === empLast) return; empLast = v;
+      try { if (localStorage.getItem(mk) === v) return; } catch (e) {}
+      db2().collection("hrEmp").doc(c).set({ tid: TID, code: c, key: KEY, v: v, list: list, at: new Date().toISOString() }).then(function () { try { localStorage.setItem(mk, v); } catch (e) {} }, function (e) { empLast = ""; console.warn("hrEmp", e); });
+    }, function () { empUnsub = null; });
+  }
   var linkedFor = "";
   setInterval(function () {
     try {
       var u = window.__hrAuth && window.__hrAuth.currentUser;
-      if (!u) { var b = document.getElementById("hp-box"); if (b) b.remove(); linkedFor = ""; linkP = null; return; }
-      if (linkedFor !== u.uid + code()) { linkedFor = u.uid + code(); link().catch(function () {}); } /* ربط تلقائي عند الدخول */
+      if (!u) { var b = document.getElementById("hp-box"); if (b) b.remove(); linkedFor = ""; linkP = null; if (empUnsub) { empUnsub(); empUnsub = null; } empLast = ""; return; }
+      if (linkedFor !== u.uid + code()) { linkedFor = u.uid + code(); link().then(empWatch).catch(function () {}); } /* ربط تلقائي عند الدخول */
       ui();
     } catch (e) {}
   }, 2000);
