@@ -485,7 +485,7 @@ Enter the correct hours, or leave empty to use the automatic value:`),re);if(ge=
     if (!P || !onPayroll()) { if (box) box.remove(); return; }
     if (!box) {
       box = document.createElement("div"); box.id = "hp-box";
-      box.style.cssText = "position:fixed;bottom:16px;left:16px;z-index:9998;background:#3b2a1e;color:#fff;border-radius:12px;padding:10px 14px;font:600 13px system-ui,Tahoma;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:300px;direction:rtl";
+      box.style.cssText = "position:fixed;bottom:70px;left:16px;z-index:9998;background:#3b2a1e;color:#fff;border-radius:12px;padding:10px 14px;font:600 13px system-ui,Tahoma;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:300px;direction:rtl";
       box.innerHTML = '<div style="font-size:12px;opacity:.8;margin-bottom:6px">↔ مرتبط بالبرنامج المحاسبي</div><button type="button" id="hp-btn" style="background:#c9822b;color:#fff;border:0;border-radius:8px;padding:7px 12px;font:700 13px inherit;cursor:pointer;width:100%">↪ ترحيل الآن</button><div id="hp-st" style="margin-top:6px;font-size:12px;font-weight:500"></div>';
       document.body.appendChild(box);
       box.querySelector("#hp-btn").onclick = function () {
@@ -518,12 +518,39 @@ Enter the correct hours, or leave empty to use the automatic value:`),re);if(ge=
       db2().collection("hrEmp").doc(c).set({ tid: TID, code: c, key: KEY, v: v, list: list, at: new Date().toISOString() }).then(function () { try { localStorage.setItem(mk, v); } catch (e) {} }, function (e) { empLast = ""; console.warn("hrEmp", e); });
     }, function () { empUnsub = null; });
   }
+  /* الدخول الموحد: زر يفتح البرنامج المحاسبي بنفس الحساب (للأدمن والمحاسب في الشركات المشتركة في النظامين) */
+  var SSO_URL = "https://europe-west1-sahm-saas-test.cloudfunctions.net/sso", ACC_URL = "https://acc.hudoorakhr.com/", accRole = "";
+  function roleCheck(uid) {
+    accRole = "";
+    return window.__hrDb.collection("tenants").doc(code()).collection("hrSystem").doc("users").get().then(function (d) {
+      var u = ((d.exists && d.data().users) || []).find(function (x) { return x && x.authUid === uid; });
+      accRole = u && (u.role === "admin" || u.role === "accountant") ? u.role : "";
+    }).catch(function () {});
+  }
+  function accBtn() {
+    var b = document.getElementById("acc-go");
+    if (!accRole || !TID) { if (b) b.remove(); return; }
+    if (b) return;
+    b = document.createElement("button"); b.id = "acc-go"; b.type = "button"; b.textContent = "📒 البرنامج المحاسبي";
+    b.style.cssText = "position:fixed;bottom:16px;left:16px;z-index:9998;background:#1f6f5c;color:#fff;border:0;border-radius:999px;padding:9px 16px;font:700 13px system-ui,Tahoma;box-shadow:0 6px 18px rgba(0,0,0,.25);cursor:pointer";
+    b.onclick = function () {
+      var w = window.open("about:blank", "_blank"); b.disabled = true; b.textContent = "⏳ جارٍ الفتح…";
+      window.__hrAuth.currentUser.getIdToken(true).then(function (t) {
+        return fetch(SSO_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ idToken: t, code: code() }) });
+      }).then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.token) throw new Error(j.error || "تعذّر الدخول"); return j.token; }); })
+        .then(function (tk) { var u = ACC_URL + "#sso=" + encodeURIComponent(tk); if (w) w.location.href = u; else location.href = u; },
+              function (e) { if (w) w.close(); alert((e && e.message) || "تعذّر فتح البرنامج المحاسبي"); })
+        .then(function () { b.disabled = false; b.textContent = "📒 البرنامج المحاسبي"; });
+    };
+    document.body.appendChild(b);
+  }
   var linkedFor = "";
   setInterval(function () {
     try {
       var u = window.__hrAuth && window.__hrAuth.currentUser;
-      if (!u) { var b = document.getElementById("hp-box"); if (b) b.remove(); linkedFor = ""; linkP = null; if (empUnsub) { empUnsub(); empUnsub = null; } empLast = ""; return; }
-      if (linkedFor !== u.uid + code()) { linkedFor = u.uid + code(); link().then(empWatch).catch(function () {}); } /* ربط تلقائي عند الدخول */
+      if (!u) { var b = document.getElementById("hp-box"); if (b) b.remove(); linkedFor = ""; linkP = null; if (empUnsub) { empUnsub(); empUnsub = null; } empLast = ""; accRole = ""; var g = document.getElementById("acc-go"); if (g) g.remove(); return; }
+      if (linkedFor !== u.uid + code()) { linkedFor = u.uid + code(); link().then(empWatch).catch(function () {}); roleCheck(u.uid); } /* ربط تلقائي عند الدخول */
+      accBtn();
       ui();
     } catch (e) {}
   }, 2000);
