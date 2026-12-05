@@ -432,21 +432,16 @@ Enter the correct hours, or leave empty to use the automatic value:`),re);if(ge=
   function nowMonth() { return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }).slice(0, 7); }
   function rnd() { var a = new Uint8Array(24); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (b) { return "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]; }).join(""); }
   /* الربط: رمز سري يُحفظ داخل بيانات الشركة في حضورك ويُسجَّل مرة واحدة في المحاسبة */
+  /* الربط: الخادم يتحقق أن المستخدم أدمن الشركة في حضورك ثم يعطيه رمز الربط (لا يمكن انتحاله) */
+  var LINK_URL = "https://europe-west1-sahm-saas-test.cloudfunctions.net/api/hr/link";
   function link(force) {
     if (linkP && !force) return linkP;
     var c = code(); if (!c) return Promise.reject("nocode");
-    linkP = db2().collection("hrSubs").doc(c).get().then(function (s) {
-      TID = s.exists ? String(s.data().tid || "") : "";
-      if (!TID) { linkErr = "notacc"; throw "notacc"; }
-      return dataDoc().get();
-    }).then(function (d) {
-      KEY = (d.exists && d.data().accLink) || "";
-      if (KEY) return KEY;
-      var k = "h." + rnd();
-      return dataDoc().set({ accLink: k }, { merge: true }).then(function () { KEY = k; return k; });
-    }).then(function (k) {
-      return db2().collection("hrLink").doc(c).set({ key: k, at: new Date().toISOString() }).then(function () { return k; }, function () { return k; });
-    }).then(function (k) { linkErr = ""; return k; }, function (e) { linkP = null; throw e; });
+    var u = window.__hrAuth && window.__hrAuth.currentUser; if (!u) return Promise.reject("nouser");
+    linkP = u.getIdToken().then(function (t) {
+      return fetch(LINK_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ idToken: t, code: c }) });
+    }).then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.key) { linkErr = j.error || "link"; throw (j.error === "notacc" ? "notacc" : { code: r.status === 403 ? "notadmin" : "link" }); } KEY = j.key; TID = j.tid; linkErr = ""; return KEY; }); })
+      .catch(function (e) { linkP = null; throw e; });
     return linkP;
   }
   function totals(rows) {
@@ -478,7 +473,7 @@ Enter the correct hours, or leave empty to use the automatic value:`),re);if(ge=
   }
   function fail(e) {
     var c = (e && e.code) || e;
-    msg(c === "notacc" ? "شركتك غير مشتركة في البرنامج المحاسبي بعد — تواصل معنا للتفعيل" : c === "permission-denied" ? "الربط يحتاج إعادة: من المحاسبة ← الإعدادات ← «إعادة الربط»" : "تعذّر الترحيل، تحقق من الاتصال");
+    msg(c === "notacc" ? "شركتك غير مشتركة في البرنامج المحاسبي بعد — تواصل معنا للتفعيل" : c === "notadmin" ? "الترحيل للمحاسبة متاح لأدمن الشركة فقط" : c === "permission-denied" ? "الربط يحتاج إعادة: من المحاسبة ← الإعدادات ← «إعادة الربط»" : "تعذّر الترحيل، تحقق من الاتصال");
   }
   function ui() {
     var P = window.__hrPay, box = document.getElementById("hp-box");
