@@ -557,6 +557,22 @@ Enter the correct hours, or leave empty to use the automatic value:`),re);if(ge=
 </script>
 
 <script>
+/* شاشة الدخول: زر «الدخول بحساب المحاسبة» لمن أُنشئ حسابه في حضورك من المحاسبة (بلا كلمة مرور خاصة بحضورك) */
+(function(){
+  setInterval(function(){
+    try{
+      var b=document.getElementById("acc-login"),out=!(window.__hrAuth&&window.__hrAuth.currentUser),pw=document.querySelector('input[type="password"]');
+      if(!out||!pw||!window.__hrTenant){if(b)b.remove();return}
+      if(b)return;
+      var EN=false;try{EN=localStorage.getItem("hr-system-lang")==="en"}catch(_){}
+      b=document.createElement("a");b.id="acc-login";b.href="https://acc.hudoorakhr.com/?go=hr";
+      b.textContent=EN?"📒 Sign in with your Accounting account":"📒 الدخول بحساب المحاسبة";
+      b.title=EN?"If your Hudoorak account was created from the accounting program":"إذا أُنشئ حسابك في حضورك من البرنامج المحاسبي";
+      b.style.cssText="position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:9998;background:#1f6f5c;color:#fff;border-radius:999px;padding:10px 18px;font:700 13px system-ui,Tahoma;box-shadow:0 6px 18px rgba(0,0,0,.25);text-decoration:none";
+      document.body.appendChild(b);
+    }catch(e){}
+  },1500);
+})();
 /* دخول مشرف المنصة من لوحة المحاسبة: رمز دخول لمرة واحدة يصل في #psl= (لا يُرسل للخادم ويُمسح فورًا) */
 (function(){
   window.__PSUP={id:"platform-super",username:"__platform",name:"مشرف المنصة — سهم الأمان",role:"admin",customTabs:null};
