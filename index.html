@@ -745,5 +745,20 @@ return React.createElement("div",{style:{marginTop:14,paddingTop:12,borderTop:`1
   }
 })();
 </script>
+<script>
+/* إخفاء الأزرار العائمة عند فتح أي نافذة تغطي الشاشة (مثل تغيير كلمة المرور الإجباري) حتى لا تغطي حقولها */
+(function(){
+  var st=document.createElement("style");
+  st.textContent="body.hr-ov #hro-btn,body.hr-ov #acc-go,body.hr-ov #acc-login,body.hr-ov #hp-box,body.hr-ov #sub-strip{display:none!important}";
+  document.head.appendChild(st);
+  function ovOpen(){
+    if(document.getElementById("hrpw-weak")||document.getElementById("hro"))return true;
+    var els=document.querySelectorAll('body div[style*="position: fixed"]');
+    for(var i=0;i<els.length;i++){var s=els[i].style;
+      if((s.inset==="0px"||(s.top==="0px"&&s.bottom==="0px"&&s.left==="0px"&&s.right==="0px"))&&els[i].offsetParent!==undefined&&getComputedStyle(els[i]).display!=="none")return true}
+    return false}
+  setInterval(function(){document.body.classList.toggle("hr-ov",ovOpen())},400);
+})();
+</script>
 </body>
 </html>
