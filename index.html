@@ -670,9 +670,25 @@ return React.createElement("div",{style:{marginTop:14,paddingTop:12,borderTop:`1
     if(!u||!code()){if(S.for){S.for="";S.ok=false;S.info=null;S.ag="";S.msgs=[];close();btn()}return}
     if(S.for!==k){S.for=k;S.ok=false;S.info=null;S.ag="";S.msgs=[];btn();
       isAdmin(u.uid).then(function(a){if(!a||S.for!==k)return null;return call("info",{})}).then(function(j){if(!j||S.for!==k)return;S.info=j;S.ok=!!(j.on&&j.agents&&j.agents.length);btn()}).catch(function(){})}
-    else btn()}catch(e){}},2500);
+    else btn();
+    /* تحديث نص الأزرار عند تغيير اللغة */
+    var hb=document.getElementById("hro-btn");if(hb){var t1=L("🤖 المكتب الافتراضي","🤖 Virtual office");if(hb.textContent!==t1)hb.textContent=t1}
+    var ab=document.getElementById("acc-go");if(ab&&!ab.disabled){var t2=L("📒 الانتقال إلى المحاسبة","📒 Switch to Accounting");if(ab.textContent!==t2)ab.textContent=t2}
+    var ho=document.getElementById("hro");if(ho){var dr=EN()?"ltr":"rtl";if(ho.dir!==dr){ho.dir=dr;draw()}}}catch(e){}},1500);
 })();
 </script>
 
+<script>
+/* تأكيد قبل أي حذف في حضورك: كل زر فيه «حذف/Delete/🗑» يطلب تأكيدًا، ولا يتكرر التأكيد إن كان الزر يسأل بنفسه */
+(function(){var OK=0,oc=window.confirm.bind(window);
+  window.confirm=function(m){if(Date.now()-OK<2000){OK=0;return true}return oc(m)};
+  var EN=function(){try{return localStorage.getItem("hr-system-lang")==="en"}catch(_){return false}};
+  document.addEventListener("click",function(e){var b=e.target&&e.target.closest&&e.target.closest("button,[role=button],a");if(!b||b.closest("#hro")||b.hasAttribute("data-noconf"))return;
+    var t=((b.textContent||"")+" "+(b.getAttribute("title")||"")+" "+(b.getAttribute("aria-label")||"")).replace(/\s+/g," ").trim();
+    if(!/(^|[^ا-ي])حذف|\bdelete\b|\bremove\b|🗑/i.test(t))return;
+    var lbl=(b.textContent||"").replace(/\s+/g," ").trim()||b.getAttribute("title")||"";
+    if(!oc((EN()?"Are you sure? ":"هل أنت متأكد؟ ")+"«"+lbl.slice(0,50)+"»\n"+(EN()?"This cannot be undone.":"لا يمكن التراجع عن الحذف."))){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();return}
+    OK=Date.now()},true)})();
+</script>
 </body>
 </html>
