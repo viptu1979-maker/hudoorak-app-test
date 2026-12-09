@@ -606,5 +606,66 @@ Enter the correct hours, or leave empty to use the automatic value:`),re);if(ge=
     });
   }
 </script>
+<script>
+/* المكتب الافتراضي داخل «حضورك»: واجهة فقط لأدمن الشركة — يتحدث مع الموظفين ويرفع المستندات (لا إضافة ولا حذف ولا تشغيل) */
+(function(){
+  var API="https://europe-west1-sahm-saas-test.cloudfunctions.net/api/office/";
+  var EN=function(){try{return localStorage.getItem("hr-system-lang")==="en"}catch(_){return false}};
+  var L=function(a,e){return EN()?e:a};
+  var esc=function(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})};
+  var md=function(s){return esc(s).replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/^#{1,4}\s*(.+)$/gm,"<b>$1</b>").replace(/\n/g,"<br>")};
+  var code=function(){return window.__hrTenant||""};
+  var S={for:"",ok:false,info:null,ag:"",msgs:[],busy:false,docs:[],tab:"chat",poll:null};
+  function call(p,body){var u=window.__hrAuth&&window.__hrAuth.currentUser;if(!u)return Promise.reject(new Error(L("سجّل الدخول","Sign in")));
+    return u.getIdToken().then(function(t){var b=Object.assign({},body||{},{hrToken:t,code:code()});return fetch(API+p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)})})
+      .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.error||("HTTP "+r.status));return j})})}
+  function isAdmin(uid){return window.__hrDb.collection("tenants").doc(code()).collection("hrSystem").doc("users").get().then(function(d){var u=((d.exists&&d.data().users)||[]).find(function(x){return x&&x.authUid===uid});return !!(u&&u.role==="admin")}).catch(function(){return false})}
+  function btn(){var b=document.getElementById("hro-btn");if(!S.ok){if(b)b.remove();return}if(b)return;
+    b=document.createElement("button");b.id="hro-btn";b.type="button";b.textContent=L("🤖 المكتب الافتراضي","🤖 Virtual office");
+    b.style.cssText="position:fixed;bottom:62px;left:16px;z-index:9998;background:#5b3fa0;color:#fff;border:0;border-radius:999px;padding:9px 16px;font:700 13px system-ui,Tahoma;box-shadow:0 6px 18px rgba(0,0,0,.25);cursor:pointer";
+    b.onclick=open;document.body.appendChild(b)}
+  var CSS="#hro{position:fixed;inset:0;z-index:10000;background:rgba(20,16,12,.55);display:flex;align-items:center;justify-content:center;font:14px system-ui,Tahoma}#hro .bx{background:#fbf9f5;color:#1d1a16;width:min(980px,96vw);height:min(720px,92vh);border-radius:16px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.35)}#hro header{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid #e6dfd3}#hro header h3{margin:0;font-size:17px;flex:1}#hro .x{border:0;background:#eee6da;border-radius:10px;width:34px;height:34px;font-size:18px;cursor:pointer}#hro .tb{display:flex;gap:6px}#hro .tb button,#hro .ag{border:1px solid #d9cfbf;background:#fff;border-radius:999px;padding:6px 12px;cursor:pointer;font:600 13px system-ui,Tahoma;color:#1d1a16}#hro .tb button.on,#hro .ag.on{background:#1d1a16;color:#fff;border-color:#1d1a16}#hro .bd{flex:1;display:flex;min-height:0}#hro .side{width:220px;border-inline-end:1px solid #e6dfd3;padding:10px;overflow:auto;display:flex;flex-direction:column;gap:6px}#hro .ag{border-radius:12px;text-align:start;display:block;width:100%}#hro .ag small{display:block;font-weight:400;opacity:.7}#hro .main{flex:1;display:flex;flex-direction:column;min-width:0}#hro .ms{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:8px}#hro .m{max-width:80%;padding:9px 12px;border-radius:14px;line-height:1.7;white-space:normal;word-wrap:break-word}#hro .m.u{align-self:flex-start;background:#c8442b;color:#fff}#hro .m.a{align-self:flex-end;background:#efe9df}#hro .m .t{font-size:11px;opacity:.65;margin-top:3px}#hro form{display:flex;gap:8px;padding:10px;border-top:1px solid #e6dfd3;align-items:flex-end}#hro textarea{flex:1;min-height:44px;max-height:140px;border:1px solid #d9cfbf;border-radius:12px;padding:9px;font:14px system-ui,Tahoma;resize:vertical}#hro .send{background:#c8442b;color:#fff;border:0;border-radius:12px;padding:12px 18px;font-weight:700;cursor:pointer}#hro .att{border:1px solid #d9cfbf;background:#fff;border-radius:12px;padding:11px 12px;cursor:pointer}#hro .att.on{background:#fff3c4}#hro .dz{display:block;margin:14px;border:2px dashed #cbbfae;border-radius:14px;padding:26px;text-align:center;cursor:pointer;background:#faf7f2}#hro table{width:calc(100% - 28px);margin:0 14px 14px;border-collapse:collapse;font-size:13px}#hro td,#hro th{padding:8px;border-bottom:1px solid #e6dfd3;text-align:start;vertical-align:top}#hro .hint{font-size:12px;opacity:.7}#hro .empty{padding:30px;text-align:center;opacity:.7}@media(max-width:700px){#hro .bd{flex-direction:column}#hro .side{width:auto;flex-direction:row;overflow-x:auto;border-inline-end:0;border-bottom:1px solid #e6dfd3}#hro .ag{width:auto;white-space:nowrap}}";
+  function open(){if(!document.getElementById("hro-css")){var st=document.createElement("style");st.id="hro-css";st.textContent=CSS;document.head.appendChild(st)}
+    var o=document.getElementById("hro");if(!o){o=document.createElement("div");o.id="hro";o.dir=EN()?"ltr":"rtl";document.body.appendChild(o);o.addEventListener("click",function(e){if(e.target===o)close()})}
+    if(!S.ag&&S.info&&S.info.agents.length)S.ag=S.info.agents[0].id;draw();if(S.tab==="chat")hist();else docs()}
+  function close(){var o=document.getElementById("hro");if(o)o.remove();clearInterval(S.poll);S.poll=null}
+  var FILE=null;
+  function draw(){var o=document.getElementById("hro");if(!o)return;var I=S.info||{agents:[]},ag=I.agents.find(function(a){return a.id===S.ag})||{};
+    var head='<header><h3>🤖 '+L("المكتب الافتراضي","Virtual office")+(I.name?' — '+esc(I.name):'')+'</h3><div class="tb"><button data-t="chat" class="'+(S.tab==="chat"?"on":"")+'">💬 '+L("المحادثة","Chat")+'</button><button data-t="docs" class="'+(S.tab==="docs"?"on":"")+'">🖨️ '+L("المستندات","Documents")+'</button></div><button class="x" data-x="1">×</button></header>';
+    var body;
+    if(!I.on)body='<div class="empty">'+L("المكتب الافتراضي غير مفعّل لشركتك. تواصل مع مزوّد الخدمة لتفعيله.","The virtual office is not enabled for your company. Contact your provider.")+'</div>';
+    else if(S.tab==="chat")body='<div class="bd"><div class="side">'+I.agents.map(function(a){return'<button class="ag'+(a.id===S.ag?" on":"")+'" data-ag="'+esc(a.id)+'">'+esc(a.emoji||"👤")+' '+esc(a.name)+'<small>'+esc(a.title||"")+(a.dept?' · '+esc(a.dept):'')+'</small></button>'}).join("")+'</div><div class="main"><div class="ms" id="hro-ms">'+(S.msgs.length?S.msgs.map(function(m){return'<div class="m '+(m.role==="user"?"u":"a")+'">'+(m.role==="user"?esc(m.text).replace(/\n/g,"<br>"):md(m.text))+'<div class="t">'+esc(String(m.at||"").slice(0,16).replace("T"," "))+'</div></div>'}).join(""):'<div class="empty">'+L("ابدأ المحادثة مع ","Start chatting with ")+esc(ag.name||"")+'</div>')+(S.busy?'<div class="m a">⏳ '+esc(ag.name||"")+' '+L("يعمل على طلبك…","is working on your request…")+'</div>':'')+'</div><form id="hro-f"><label class="att'+(FILE?" on":"")+'" title="'+L("إرفاق صورة أو PDF","Attach image or PDF")+'">📎<input type="file" id="hro-file" accept="image/*,application/pdf" hidden></label><textarea id="hro-t" placeholder="'+(FILE?esc(FILE.name)+' — ':'')+L("اكتب رسالتك…","Type your message…")+'"></textarea><button class="send" '+(S.busy?"disabled":"")+'>'+L("إرسال","Send")+'</button></form></div></div>';
+    else body='<div style="overflow:auto;flex:1"><label class="dz">📂 '+L("اسحب الملفات هنا أو اضغط للاختيار — صور أو PDF. تُصنَّف وتُحوَّل للموظف المختص فيُدخلها.","Drop files here or click to choose — images or PDF. Each is classified and routed to the right employee.")+'<input type="file" id="hro-docs" accept="image/*,application/pdf" multiple hidden></label>'+(S.docs.length?'<table><thead><tr><th>'+L("الملف","File")+'</th><th>'+L("النوع","Type")+'</th><th>'+L("الحالة","Status")+'</th><th>'+L("النتيجة","Result")+'</th></tr></thead><tbody>'+S.docs.map(function(d){var st={classifying:L("⏳ يُصنَّف…","⏳ Classifying…"),processing:L("⚙ قيد الإدخال…","⚙ Entering…"),done:L("✓ تم","✓ Done"),error:L("⚠ خطأ","⚠ Error"),uploading:L("⬆ يُرفع…","⬆ Uploading…")}[d.status]||esc(d.status);return'<tr><td>'+esc(d.name)+'<div class="hint">'+esc(String(d.at||"").slice(0,16).replace("T"," "))+'</div></td><td>'+esc(d.kindLabel||"—")+'</td><td>'+st+'</td><td><details><summary class="hint" style="cursor:pointer">'+esc(d.summary||L("عرض","Show"))+'</summary><div style="margin-top:6px">'+md(d.result||"")+'</div></details></td></tr>'}).join("")+'</tbody></table>':'<div class="empty">'+L("لا توجد مستندات بعد.","No documents yet.")+'</div>')+'</div>';
+    o.innerHTML='<div class="bx">'+head+body+'</div>';
+    var ms=document.getElementById("hro-ms");if(ms)ms.scrollTop=ms.scrollHeight;
+    o.querySelectorAll("[data-t]").forEach(function(b){b.onclick=function(){S.tab=b.dataset.t;draw();if(S.tab==="chat")hist();else docs()}});
+    o.querySelector("[data-x]").onclick=close;
+    o.querySelectorAll("[data-ag]").forEach(function(b){b.onclick=function(){S.ag=b.dataset.ag;S.msgs=[];FILE=null;draw();hist()}});
+    var fi=document.getElementById("hro-file");if(fi)fi.onchange=function(){var f=fi.files[0];if(!f)return;pack(f).then(function(x){FILE=x;draw()},function(e){alert(e.message)})};
+    var fm=document.getElementById("hro-f");if(fm)fm.onsubmit=function(e){e.preventDefault();send()};
+    var ta=document.getElementById("hro-t");if(ta)ta.onkeydown=function(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}};
+    var dz=document.getElementById("hro-docs");if(dz){dz.onchange=function(){up(Array.from(dz.files));dz.value=""};var lb=dz.parentElement;lb.ondragover=function(e){e.preventDefault()};lb.ondrop=function(e){e.preventDefault();up(Array.from(e.dataTransfer.files||[]))}}}
+  /* ضغط الصور قبل الرفع؛ الـ PDF يُرسل كما هو (حتى 6 ميغابايت) */
+  function pack(f){return new Promise(function(ok,no){var rd=new FileReader();
+    if(f.type==="application/pdf"){if(f.size>6e6)return no(new Error(L("ملف PDF أكبر من 6 ميغابايت","PDF larger than 6 MB")));rd.onload=function(){ok({name:f.name,type:f.type,data:String(rd.result).split(",")[1]})};rd.onerror=no;rd.readAsDataURL(f);return}
+    if(!/^image\//.test(f.type))return no(new Error(L("الملف يجب أن يكون صورة أو PDF","File must be an image or PDF")));
+    var u=URL.createObjectURL(f),im=new Image();im.onload=function(){var k=Math.min(1,1800/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok({name:f.name.replace(/\.\w+$/,"")+".jpg",type:"image/jpeg",data:c.toDataURL("image/jpeg",.82).split(",")[1]})};im.onerror=function(){no(new Error(L("تعذّرت قراءة الصورة","Could not read image")))};im.src=u})}
+  function hist(){if(!S.ag)return;call("hist",{agent:S.ag}).then(function(j){S.msgs=j.messages||[];if(!S.sending)S.busy=!!j.busy;draw()},function(){})}
+  function send(){if(S.busy)return;var ta=document.getElementById("hro-t"),t=(ta&&ta.value||"").trim();if(!t&&!FILE)return;var f=FILE;FILE=null;
+    S.msgs.push({role:"user",text:(f?"📎 "+f.name+"\n":"")+t,at:new Date().toISOString()});S.busy=true;S.sending=true;draw();
+    call("chat",{agent:S.ag,text:t,file:f}).then(function(j){S.sending=false;S.busy=false;if(j.reply)S.msgs.push(j.reply);draw();hist()},function(e){S.sending=false;S.busy=false;S.msgs.push({role:"agent",text:"⚠ "+e.message,at:new Date().toISOString()});draw()})}
+  function docs(){call("docs",{}).then(function(j){var loc=S.docs.filter(function(d){return d.status==="uploading"});S.docs=loc.concat(j.docs||[]);draw();
+    clearInterval(S.poll);S.poll=null;if(S.docs.some(function(d){return/classifying|processing|uploading/.test(d.status)}))S.poll=setInterval(function(){if(!document.getElementById("hro")||S.tab!=="docs"){clearInterval(S.poll);S.poll=null;return}docs()},6000)},function(e){alert(e.message)})}
+  function up(fs){var q=fs.filter(function(f){return/^image\/|pdf$/.test(f.type)});if(!q.length)return;var i=0;
+    (function nx(){if(i>=q.length){docs();return}var f=q[i++],tmp={name:f.name,status:"uploading",at:new Date().toISOString()};S.docs.unshift(tmp);draw();
+      pack(f).then(function(x){var pr=call("doc",{file:x});setTimeout(function(){S.docs=S.docs.filter(function(d){return d!==tmp});docs()},2500);return pr}).catch(function(e){tmp.status="error";tmp.result="⚠ "+e.message;draw()}).then(function(){docs()});setTimeout(nx,1500)})()}
+  setInterval(function(){try{var u=window.__hrAuth&&window.__hrAuth.currentUser,k=u?u.uid+code():"";
+    if(!u||!code()){if(S.for){S.for="";S.ok=false;S.info=null;S.ag="";S.msgs=[];close();btn()}return}
+    if(S.for!==k){S.for=k;S.ok=false;S.info=null;S.ag="";S.msgs=[];btn();
+      isAdmin(u.uid).then(function(a){if(!a||S.for!==k)return null;return call("info",{})}).then(function(j){if(!j||S.for!==k)return;S.info=j;S.ok=!!(j.on&&j.agents&&j.agents.length);btn()}).catch(function(){})}
+    else btn()}catch(e){}},2500);
+})();
+</script>
+
 </body>
 </html>
