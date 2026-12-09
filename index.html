@@ -752,10 +752,11 @@ return React.createElement("div",{style:{marginTop:14,paddingTop:12,borderTop:`1
   st.textContent="body.hr-ov #hro-btn,body.hr-ov #acc-go,body.hr-ov #acc-login,body.hr-ov #hp-box,body.hr-ov #sub-strip{display:none!important}";
   document.head.appendChild(st);
   function ovOpen(){
-    if(document.getElementById("hrpw-weak")||document.getElementById("hro"))return true;
-    var els=document.querySelectorAll('body div[style*="position: fixed"]');
-    for(var i=0;i<els.length;i++){var s=els[i].style;
-      if((s.inset==="0px"||(s.top==="0px"&&s.bottom==="0px"&&s.left==="0px"&&s.right==="0px"))&&els[i].offsetParent!==undefined&&getComputedStyle(els[i]).display!=="none")return true}
+    if(document.getElementById("hrpw-weak"))return true;
+    /* فقط نوافذ كلمة المرور (فيها حقل كلمة مرور) التي تغطي الشاشة */
+    var ins=document.querySelectorAll('input[type="password"]');
+    for(var i=0;i<ins.length;i++){var el=ins[i].closest('div[style*="position: fixed"]');
+      if(el&&el.offsetWidth>=window.innerWidth*0.9&&el.offsetHeight>=window.innerHeight*0.9)return true}
     return false}
   setInterval(function(){document.body.classList.toggle("hr-ov",ovOpen())},400);
 })();
