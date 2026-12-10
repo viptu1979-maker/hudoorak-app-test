@@ -778,5 +778,45 @@ return React.createElement("div",{style:{marginTop:14,paddingTop:12,borderTop:`1
   setInterval(function(){document.body.classList.toggle("hr-ov",ovOpen())},400);
 })();
 </script>
+<script>
+/* «المساعدة» في شاشات الدخول وإنشاء الشركة (قبل تسجيل الدخول): محادثة مع خدمة العملاء + واتساب */
+(function(){
+  var API="https://europe-west1-sahm-saas-test.cloudfunctions.net/api/sales/chat",WA="966542143894";
+  var EN=function(){try{return localStorage.getItem("hr-system-lang")==="en"}catch(_){return false}};
+  var L=function(a,e){return EN()?e:a};
+  var esc=function(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})};
+  var md=function(t){return esc(t).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>').replace(/\n/g,"<br>")};
+  var sid;try{sid=localStorage.getItem("hr-help-sid");if(!sid){sid="hr"+Date.now().toString(36)+Math.random().toString(36).slice(2,10);localStorage.setItem("hr-help-sid",sid)}}catch(_){sid="hr"+Date.now().toString(36)+Math.random().toString(36).slice(2,10)}
+  var M=[],busy=false,b,x;
+  function draw(){var m=document.getElementById("hh-m");if(!m)return;
+    var all=M.length?M:[{r:"a",t:L("أهلًا بك 🌷 أنا من خدمة العملاء. أساعدك في إنشاء شركتك، أو الدخول، أو أي سؤال عن «حضورك» والأسعار.","Welcome 🌷 I'm from customer service. I can help you create your company, sign in, or answer any question about Hudoorak and pricing.")}];
+    m.innerHTML=all.map(function(z){var u=z.r==="u";return'<div style="display:flex;justify-content:'+(u?"flex-start":"flex-end")+';margin:6px 0"><div style="max-width:85%;padding:8px 11px;border-radius:12px;line-height:1.7;'+(u?"background:#3a2418;color:#fff":"background:#fff;border:1px solid #e6e1d8")+'">'+(u?esc(z.t).replace(/\n/g,"<br>"):md(z.t))+"</div></div>"}).join("")+(busy?'<div style="text-align:end;margin:6px 0">⏳ …</div>':"");m.scrollTop=m.scrollHeight}
+  function init(){
+    b=document.createElement("button");b.id="hh-btn";b.type="button";b.className="no-print";
+    b.style.cssText="position:fixed;bottom:16px;right:16px;z-index:9997;background:#0f766e;color:#fff;border:0;border-radius:999px;padding:10px 16px;font:700 13px system-ui,Tahoma;box-shadow:0 6px 18px rgba(0,0,0,.25);cursor:pointer";
+    x=document.createElement("div");x.id="hh-box";x.className="no-print";
+    x.style.cssText="position:fixed;bottom:66px;right:16px;z-index:9997;width:min(360px,calc(100vw - 30px));height:min(500px,calc(100vh - 100px));background:#f7f5f1;border-radius:16px;box-shadow:0 16px 48px rgba(0,0,0,.3);display:none;flex-direction:column;overflow:hidden;font:14px system-ui,Tahoma";
+    document.body.appendChild(b);document.body.appendChild(x);
+    b.onclick=function(){x.style.display=x.style.display==="flex"?"none":"flex";paint()};
+  }
+  function paint(){
+    b.textContent="🛟 "+L("المساعدة","Help");
+    x.setAttribute("dir",EN()?"ltr":"rtl");
+    x.innerHTML='<div style="background:#0f766e;color:#fff;padding:10px 12px;display:flex;align-items:center;gap:8px"><b>🛟 '+L("خدمة العملاء","Customer service")+'</b><a href="https://wa.me/'+WA+'" target="_blank" rel="noopener" style="margin-inline-start:auto;color:#fff;background:rgba(255,255,255,.18);border-radius:999px;padding:3px 10px;text-decoration:none;font-size:12px">'+L("واتساب","WhatsApp")+'</a><button type="button" id="hh-x" style="background:none;border:0;color:#fff;font-size:20px;cursor:pointer">×</button></div>'+
+      '<div id="hh-m" style="flex:1;overflow:auto;padding:10px"></div>'+
+      '<form id="hh-f" style="display:flex;gap:6px;padding:8px;border-top:1px solid #ddd;background:#fff"><input name="hp" style="display:none" tabindex="-1" autocomplete="off"><textarea id="hh-t" style="flex:1;height:42px;resize:none;border:1px solid #ddd;border-radius:8px;padding:6px;font:inherit" placeholder="'+L("اكتب سؤالك…","Type your question…")+'"></textarea><button type="submit" style="border:0;border-radius:8px;background:#3a2418;color:#fff;padding:0 14px;cursor:pointer">'+L("إرسال","Send")+'</button></form>';
+    x.querySelector("#hh-x").onclick=function(){x.style.display="none"};
+    var t=x.querySelector("#hh-t");
+    t.addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();x.querySelector("#hh-f").requestSubmit()}});
+    x.querySelector("#hh-f").onsubmit=function(e){e.preventDefault();var v=t.value.trim();if(!v||busy)return;if(e.target.hp.value)return;t.value="";M.push({r:"u",t:v});busy=true;draw();
+      fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sid:sid,text:v,lang:EN()?"en":"ar"})}).then(function(r){return r.json()}).then(function(j){M.push({r:"a",t:j.reply||j.error||L("تعذّر الرد — تواصل معنا واتساب","Couldn't reply — contact us on WhatsApp")})})
+      .catch(function(){M.push({r:"a",t:L("تعذّر الاتصال — تواصل معنا واتساب 0542143894","Connection failed — WhatsApp 0542143894")})}).then(function(){busy=false;draw()})};
+    draw()}
+  init();paint();
+  /* يظهر فقط قبل تسجيل الدخول؛ بعد الدخول يوجد زر «مساعدة — كيف أستخدم البرنامج؟» */
+  var lastEn=EN();
+  setInterval(function(){var u=window.__hrAuth&&window.__hrAuth.currentUser,show=!u;b.style.display=show?"":"none";if(!show)x.style.display="none";if(EN()!==lastEn){lastEn=EN();paint()}},700);
+})();
+</script>
 </body>
 </html>
