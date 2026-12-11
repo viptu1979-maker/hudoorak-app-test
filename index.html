@@ -859,7 +859,7 @@ return React.createElement("div",{style:{marginTop:14,paddingTop:12,borderTop:`1
   init();paint();
   /* يظهر فقط قبل تسجيل الدخول؛ بعد الدخول يوجد زر «مساعدة — كيف أستخدم البرنامج؟» */
   var lastEn=EN();
-  setInterval(function(){var u=window.__hrAuth&&window.__hrAuth.currentUser,show=!u;b.style.display=show?"":"none";if(!show)x.style.display="none";if(EN()!==lastEn){lastEn=EN();paint()}},700);
+  setInterval(function(){var u=window.__hrAuth&&window.__hrAuth.currentUser,gate=document.querySelector('input[type="password"],input[placeholder*="deerat-fares"]'),inApp=[].some.call(document.querySelectorAll("button"),function(z){return /تسجيل الخروج|Sign Out/.test(z.textContent)}),show=!u&&!!gate&&!inApp;b.style.display=show?"":"none";if(!show)x.style.display="none";if(EN()!==lastEn){lastEn=EN();paint()}},700);
 })();
 </script>
 </body>
