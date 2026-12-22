@@ -525,7 +525,11 @@ return React.createElement("div",{style:{marginTop:14,paddingTop:12,borderTop:`1
     var code = window.__hrTenant; if (!code || !window.firebase) return;
     var ref = db2().collection("hrSubs").doc(code);
     ref.get().then(function (s) {
-      if (s.exists) return show(s.data());
+      if (s.exists) {
+        /* مزامنة حالة الاشتراك مع قواعد حضورك (مرة لكل فتح): بعد التجديد من المنصة يعود الحفظ فورًا */
+        if (!window.__hrSubSynced) { window.__hrSubSynced = 1; try { fetch("https://europe-west1-sahm-saas-test.cloudfunctions.net/api/hr/subsync", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: code }) }).catch(function () {}); } catch (_) {} }
+        return show(s.data());
+      }
       /* لا تجربة ذاتية: الشركة التي لا اشتراك لها في لوحة المنصة تُعرض «غير مفعّلة» حتى يفعّلها المشرف أو المندوب.
          الشركات القديمة (قبل إيقاف التسجيل الذاتي) تبقى تعمل كما هي حتى تُضاف للوحة. */
       try {
